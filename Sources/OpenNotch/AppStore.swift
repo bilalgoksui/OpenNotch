@@ -219,6 +219,7 @@ final class AppStore: ObservableObject {
         let next = !launchAtLoginEnabled
         settingsError = LaunchAtLogin.setEnabled(next)
         launchAtLoginEnabled = LaunchAtLogin.isEnabled
+        HubLink.reportLaunchAtLogin()
         settingsTick += 1
     }
 
