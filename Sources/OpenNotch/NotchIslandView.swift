@@ -83,11 +83,11 @@ struct NotchIslandView: View {
         }
     }
 
-    /// Closed but playing: small spinning cover left of the notch, waveform right.
+    /// Closed but playing: small square cover left of the notch, waveform right.
     private var live: some View {
         HStack(spacing: 0) {
             if let item = store.nowPlaying, item.isPlaying {
-                SpinningArt(image: item.artwork, spinning: true)
+                AlbumArt(image: item.artwork, corner: 5)
                     .frame(width: 20, height: 20)
                 Spacer(minLength: 0)
                 WaveformView(playing: true, color: tint)
@@ -131,30 +131,6 @@ struct NotchIslandView: View {
         }
         .padding(.horizontal, 12)
         .frame(height: store.notchHeight)
-    }
-}
-
-struct SpinningArt: View {
-    var image: NSImage?
-    var spinning: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !spinning)) { timeline in
-            let angle = spinning ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 8) / 8 * 360 : 0
-            ZStack {
-                if let image {
-                    Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
-                } else {
-                    Circle().fill(Color.white.opacity(0.15))
-                    Image(systemName: "music.note").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                }
-                Circle().fill(Color.black).frame(width: 4, height: 4)
-            }
-            .clipShape(Circle())
-            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
-            .rotationEffect(.degrees(angle))
-        }
-        .accessibilityHidden(true)
     }
 }
 
