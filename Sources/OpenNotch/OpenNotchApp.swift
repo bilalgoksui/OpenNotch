@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.start()
         windowController = NotchWindowController(store: store)
         windowController?.show()
+        HubLink.start { [weak self] in self?.store.refreshSettings() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
