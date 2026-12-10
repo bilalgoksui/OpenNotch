@@ -4,9 +4,11 @@ import SwiftUI
 @main
 struct OpenNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    /// MacHub can hide the icon; the notch itself stays and reopening the app brings it back.
+    @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
 
     var body: some Scene {
-        MenuBarExtra("OpenNotch", systemImage: "button.roundedtop.horizontal.fill") {
+        MenuBarExtra("OpenNotch", systemImage: "button.roundedtop.horizontal.fill", isInserted: $showMenuBarIcon) {
             Button(L10n.t("Show notch", "Notch’u göster")) {
                 delegate.windowController?.show()
             }
@@ -40,6 +42,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        UserDefaults.standard.set(true, forKey: "showMenuBarIcon")
         windowController?.show()
         return false
     }
