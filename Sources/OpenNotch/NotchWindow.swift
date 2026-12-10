@@ -22,15 +22,33 @@ enum NotchMetrics {
     }
 
     static func mouseIsNearNotch(_ location: NSPoint) -> Bool {
+        collapsedHoverZone(live: true).contains(location)
+    }
+
+    static func collapsedHoverZone(live: Bool) -> NSRect {
         let screen = hostScreen()
         let geo = geometry(on: screen)
-        let zone = NSRect(
-            x: geo.centerX - max(geo.width, 240) / 2,
-            y: screen.frame.maxY - 88,
-            width: max(geo.width, 240),
-            height: 88
+        let width = live ? max(geo.width + 72, 248) : geo.width
+        let height = geo.height + 18
+        return NSRect(
+            x: geo.centerX - width / 2,
+            y: screen.frame.maxY - height,
+            width: width,
+            height: height
         )
-        return zone.contains(location)
+    }
+
+    static func expandedHoverZone() -> NSRect {
+        let screen = hostScreen()
+        let geo = geometry(on: screen)
+        let width: CGFloat = 508
+        let height: CGFloat = 188
+        return NSRect(
+            x: geo.centerX - width / 2,
+            y: screen.frame.maxY - height,
+            width: width,
+            height: height
+        )
     }
 }
 
@@ -40,6 +58,13 @@ final class NotchPanel: NSPanel {
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
         frameRect
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .rightMouseDown {
+            makeKey()
+        }
+        super.sendEvent(event)
     }
 }
 
@@ -59,6 +84,13 @@ final class DropHostView: NSView {
     var onClick: (() -> Void)?
     var onDrop: (([URL]) -> Void)?
     var onDrag: ((Bool) -> Void)?
+    var trackingRect: CGRect = .zero {
+        didSet {
+            if oldValue != trackingRect {
+                updateTrackingAreas()
+            }
+        }
+    }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -73,21 +105,21 @@ final class DropHostView: NSView {
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         trackingAreas.forEach(removeTrackingArea)
+        let rect = trackingRect.isEmpty ? bounds : trackingRect
         addTrackingArea(
             NSTrackingArea(
-                rect: bounds,
-                options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                rect: rect,
+                options: [.mouseEnteredAndExited, .activeAlways],
                 owner: self,
                 userInfo: nil
             )
         )
     }
 
-    override func mouseEntered(with event: NSEvent) { onHover?(true) }
-    override func mouseExited(with event: NSEvent) { onHover?(false) }
+    override func mouseEntered(with event: NSEvent) {}
+    override func mouseExited(with event: NSEvent) {}
 
     override func mouseDown(with event: NSEvent) {
-        onClick?()
         super.mouseDown(with: event)
     }
 
@@ -124,7 +156,7 @@ final class DropHostView: NSView {
 final class NotchWindowController: NSObject {
     private let store: AppStore
     private let panel = NotchPanel(
-        contentRect: NSRect(x: 0, y: 0, width: 560, height: 260),
+        contentRect: NSRect(x: 0, y: 0, width: 540, height: 220),
         styleMask: [.borderless, .nonactivatingPanel],
         backing: .buffered,
         defer: false
@@ -152,7 +184,7 @@ final class NotchWindowController: NSObject {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 2)
+        panel.level = .popUpMenu
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
@@ -170,8 +202,8 @@ final class NotchWindowController: NSObject {
         rootView.addSubview(dropView)
         panel.contentView = rootView
 
-        dropView.onHover = { [weak self] hovering in self?.store.hoverChanged(hovering) }
-        dropView.onClick = { [weak self] in self?.store.clickedCollapsed() }
+        dropView.onHover = nil
+        dropView.onClick = nil
         dropView.onDrop = { [weak self] urls in self?.store.drop(urls) }
         dropView.onDrag = { [weak self] active in
             self?.store.isDropTargeted = active
@@ -183,10 +215,15 @@ final class NotchWindowController: NSObject {
     }
 
     private func bind() {
-        store.objectWillChange
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.layout() }
-            .store(in: &cancellables)
+        Publishers.Merge4(
+            store.$isExpanded.map { _ in () },
+            store.$isDropTargeted.map { _ in () },
+            store.$timerRunning.map { _ in () },
+            store.$nowPlaying.map { $0 != nil }.removeDuplicates().map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in self?.updateHitRect() }
+        .store(in: &cancellables)
 
         NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
             .receive(on: DispatchQueue.main)
@@ -197,7 +234,11 @@ final class NotchWindowController: NSObject {
     private func layout() {
         let screen = NotchMetrics.hostScreen()
         let geo = NotchMetrics.geometry(on: screen)
-        let windowSize = NSSize(width: 560, height: 260)
+        if abs(store.notchWidth - geo.width) > 0.5 || abs(store.notchHeight - geo.height) > 0.5 {
+            store.notchWidth = geo.width
+            store.notchHeight = geo.height
+        }
+        let windowSize = NSSize(width: 540, height: 220)
         panel.setFrame(
             NSRect(
                 x: geo.centerX - windowSize.width / 2,
@@ -207,19 +248,25 @@ final class NotchWindowController: NSObject {
             ),
             display: true
         )
-
-        let expanded = store.isExpanded || store.isDropTargeted
-        let width: CGFloat = expanded ? 508 : (store.nowPlaying != nil || store.timerRunning ? geo.width + 72 : geo.width)
-        let height: CGFloat = expanded ? 196 : geo.height
-        let island = CGRect(
-            x: (windowSize.width - width) / 2,
-            y: windowSize.height - height,
-            width: width,
-            height: height
-        )
         rootView.frame = CGRect(origin: .zero, size: windowSize)
-        rootView.interactiveRect = island
-        dropView.frame = island
+        dropView.frame = rootView.bounds
         hosting.frame = dropView.bounds
+        updateHitRect()
+    }
+
+    private func updateHitRect() {
+        let windowSize = panel.frame.size
+        let size = store.islandSize
+        let island = CGRect(
+            x: (windowSize.width - size.width) / 2,
+            y: windowSize.height - size.height,
+            width: size.width,
+            height: size.height
+        )
+        var hit = island
+        hit.origin.y -= 20
+        hit.size.height += 20
+        rootView.interactiveRect = hit
+        dropView.trackingRect = hit
     }
 }

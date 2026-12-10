@@ -54,6 +54,7 @@ final class NowPlayingService {
     private var timer: Timer?
     private var artworkCache: [String: NSImage] = [:]
     private var lastArtworkKey: String?
+    private var pollInFlight = false
     private(set) var lastError: String?
 
     var onChange: ((NowPlaying?) -> Void)?
@@ -94,18 +95,32 @@ final class NowPlayingService {
     }
 
     func requestAccess() {
-        _ = AppleScript.run("tell application \"Spotify\" to get player state")
-        _ = AppleScript.run("tell application \"Music\" to get player state")
+        Task.detached {
+            _ = AppleScript.run("tell application \"Spotify\" to get player state")
+            _ = AppleScript.run("tell application \"Music\" to get player state")
+        }
     }
 
     private func poll() {
+        guard !pollInFlight else { return }
+        pollInFlight = true
         let running = NSWorkspace.shared.runningApplications
         let spotifyOn = running.contains { $0.bundleIdentifier == "com.spotify.client" }
         let musicOn = running.contains { $0.bundleIdentifier == "com.apple.Music" }
+        let spotifyScript = Self.spotifyScript
+        let musicScript = Self.musicScript
 
-        let spotify = spotifyOn ? parse(player: .spotify, raw: AppleScript.run(Self.spotifyScript)) : nil
-        let music = musicOn ? parse(player: .music, raw: AppleScript.run(Self.musicScript)) : nil
+        Task.detached { [weak self] in
+            let spotify = spotifyOn ? NowPlayingService.parse(player: .spotify, raw: AppleScript.run(spotifyScript)) : nil
+            let music = musicOn ? NowPlayingService.parse(player: .music, raw: AppleScript.run(musicScript)) : nil
+            await MainActor.run {
+                self?.applyPoll(spotify: spotify, music: music)
+                self?.pollInFlight = false
+            }
+        }
+    }
 
+    private func applyPoll(spotify: NowPlaying?, music: NowPlaying?) {
         let picked: NowPlaying?
         if let spotify, spotify.isPlaying {
             picked = spotify
@@ -123,17 +138,17 @@ final class NowPlayingService {
         }
     }
 
-    private func parse(player: NowPlaying.Player, raw: String?) -> NowPlaying? {
+    nonisolated static func parse(player: NowPlaying.Player, raw: String?) -> NowPlaying? {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty || trimmed == "off" || trimmed == "stopped" { return nil }
-        let parts = trimmed.components(separatedBy: "\u{1f}")
+        let parts = trimmed.components(separatedBy: "|||")
         guard parts.count >= 6 else { return nil }
 
         let state = parts[0].lowercased()
         if state.contains("stop") { return nil }
 
-        let durationRaw = Double(parts[5]) ?? 0
+        let durationRaw = Double(parts[5].replacingOccurrences(of: ",", with: ".")) ?? 0
         let duration: TimeInterval = player == .spotify ? durationRaw / 1000.0 : durationRaw
         let elapsed = Double(parts[4].replacingOccurrences(of: ",", with: ".")) ?? 0
         let art = parts.count > 6 ? parts[6] : ""
@@ -216,24 +231,20 @@ final class NowPlayingService {
     }
 
     private static let spotifyScript = """
-    tell application "System Events"
-      if not (exists process "Spotify") then return "off"
-    end tell
     tell application "Spotify"
       if player state is stopped then return "stopped"
       set t to current track
-      return (player state as text) & (ASCII character 31) & (name of t) & (ASCII character 31) & (artist of t) & (ASCII character 31) & (album of t) & (ASCII character 31) & (player position as text) & (ASCII character 31) & ((duration of t) as text) & (ASCII character 31) & (artwork url of t)
+      set sep to "|||"
+      return (player state as text) & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (player position as text) & sep & ((duration of t) as text) & sep & (artwork url of t)
     end tell
     """
 
     private static let musicScript = """
-    tell application "System Events"
-      if not (exists process "Music") then return "off"
-    end tell
     tell application "Music"
       if player state is stopped then return "stopped"
       set t to current track
-      return (player state as text) & (ASCII character 31) & (name of t) & (ASCII character 31) & (artist of t) & (ASCII character 31) & (album of t) & (ASCII character 31) & (player position as text) & (ASCII character 31) & ((duration of t) as text)
+      set sep to "|||"
+      return (player state as text) & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (player position as text) & sep & ((duration of t) as text)
     end tell
     """
 
@@ -263,7 +274,7 @@ enum AppleScript {
             return nil
         }
 
-        let deadline = Date().addingTimeInterval(1.2)
+        let deadline = Date().addingTimeInterval(2.5)
         while process.isRunning, Date() < deadline {
             Thread.sleep(forTimeInterval: 0.02)
         }

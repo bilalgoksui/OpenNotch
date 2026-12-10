@@ -11,9 +11,9 @@ struct MusicPane: View {
                 empty
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
-        .padding(.top, 10)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
+        .padding(.top, 6)
     }
 
     private var empty: some View {
@@ -48,20 +48,23 @@ struct MusicPane: View {
 
     private func playing(_ item: NowPlaying) -> some View {
         HStack(spacing: 14) {
-            artwork(item)
-                .frame(width: 92, height: 92)
+            AlbumArt(image: item.artwork, corner: 12)
+                .frame(width: 86, height: 86)
 
-            VStack(alignment: .leading, spacing: 8) {
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(spacing: 7) {
+                VStack(spacing: 2) {
                     Text(item.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text("\(item.playerName) · \(item.artist)")
-                        .font(.system(size: 12, weight: .medium))
+                    Text(item.album.isEmpty || item.album == item.artist
+                         ? item.artist
+                         : "\(item.artist) - \(item.album)")
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                 }
+                .frame(maxWidth: .infinity)
 
                 ProgressRail(
                     progress: item.progress,
@@ -72,7 +75,6 @@ struct MusicPane: View {
                 }
 
                 HStack(spacing: 22) {
-                    Spacer()
                     control("backward.end.fill") {
                         store.media.send(.previous, current: item)
                     }
@@ -82,48 +84,19 @@ struct MusicPane: View {
                     control("forward.end.fill") {
                         store.media.send(.next, current: item)
                     }
-                    Spacer()
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
-    }
-
-    private func artwork(_ item: NowPlaying) -> some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.12), Color.white.opacity(0.04)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-            if let image = item.artwork {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFill()
-            } else {
-                Image(systemName: "music.note")
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
-        )
     }
 
     private func control(_ symbol: String, large: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: large ? 18 : 13, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: large ? 34 : 24, height: large ? 34 : 24)
-        }
-        .buttonStyle(.plain)
+        Image(systemName: symbol)
+            .font(.system(size: large ? 16 : 12, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: large ? 32 : 26, height: large ? 32 : 26)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: action)
     }
 }
 
@@ -134,14 +107,14 @@ struct ProgressRail: View {
     var onSeek: (Double) -> Void
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             GeometryReader { geo in
                 let width = max(0, geo.size.width)
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.16))
                     Capsule()
                         .fill(Color.white)
-                        .frame(width: max(6, width * progress))
+                        .frame(width: max(5, width * progress))
                 }
                 .contentShape(Rectangle())
                 .gesture(
@@ -152,7 +125,7 @@ struct ProgressRail: View {
                         }
                 )
             }
-            .frame(height: 4)
+            .frame(height: 3)
 
             HStack {
                 Text(Formatters.clock(elapsed))
@@ -376,12 +349,11 @@ struct SettingsPane: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Theme.accent)
 
-            Button(L10n.t("Quit OpenNotch", "OpenNotch’tan çık")) {
-                NSApp.terminate(nil)
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.white.opacity(0.8))
+            Text(L10n.t("Quit OpenNotch", "OpenNotch’tan çık"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.8))
+                .contentShape(Rectangle())
+                .onTapGesture { NSApp.terminate(nil) }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 14)
@@ -390,18 +362,15 @@ struct SettingsPane: View {
     }
 
     private func toggle(_ title: String, isOn: Bool, set: @escaping (Bool) -> Void) -> some View {
-        Button {
-            set(!isOn)
-        } label: {
-            HStack {
-                Text(title)
-                    .foregroundStyle(.white)
-                Spacer()
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isOn ? Theme.accent : Theme.muted)
-            }
-            .font(.system(size: 12, weight: .medium))
+        HStack {
+            Text(title)
+                .foregroundStyle(.white)
+            Spacer()
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(isOn ? Theme.accent : Theme.muted)
         }
-        .buttonStyle(.plain)
+        .font(.system(size: 13, weight: .medium))
+        .contentShape(Rectangle())
+        .onTapGesture { set(!isOn) }
     }
 }

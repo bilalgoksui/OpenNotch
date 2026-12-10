@@ -10,6 +10,62 @@ enum Theme {
     static let accent = Color(red: 1.0, green: 0.42, blue: 0.13)
 }
 
+enum Motion {
+    static let island: Animation = .smooth(duration: 0.24)
+}
+
+enum ArtworkTint {
+    static func color(from image: NSImage?) -> Color {
+        guard let image else { return Theme.accent }
+        let pixels = 6
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixels,
+            pixelsHigh: pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else { return Theme.accent }
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(
+            in: NSRect(x: 0, y: 0, width: pixels, height: pixels),
+            from: .zero,
+            operation: .copy,
+            fraction: 1
+        )
+        NSGraphicsContext.restoreGraphicsState()
+
+        var red = 0.0, green = 0.0, blue = 0.0, count = 0.0
+        for x in 0..<pixels {
+            for y in 0..<pixels {
+                guard let sampled = rep.colorAt(x: x, y: y),
+                      let rgb = sampled.usingColorSpace(.deviceRGB) ?? sampled.usingColorSpace(.sRGB)
+                else { continue }
+                red += Double(rgb.redComponent)
+                green += Double(rgb.greenComponent)
+                blue += Double(rgb.blueComponent)
+                count += 1
+            }
+        }
+        guard count > 0 else { return Theme.accent }
+        red /= count
+        green /= count
+        blue /= count
+        let brightest = max(red, green, blue, 0.18)
+        return Color(
+            red: min(1, red / brightest * 0.92 + 0.18),
+            green: min(1, green / brightest * 0.92 + 0.18),
+            blue: min(1, blue / brightest * 0.92 + 0.18)
+        )
+    }
+}
+
 enum L10n {
     static var turkish: Bool {
         Locale.autoupdatingCurrent.language.languageCode?.identifier == "tr"
@@ -51,12 +107,12 @@ struct AppSettings: Equatable {
     }
 
     var hoverDelayMs: Double {
-        get { UserDefaults.standard.object(forKey: "hoverDelayMs") as? Double ?? 80 }
+        get { UserDefaults.standard.object(forKey: "hoverDelayMs") as? Double ?? 0 }
         set { UserDefaults.standard.set(newValue, forKey: "hoverDelayMs") }
     }
 
     var collapseDelayMs: Double {
-        get { UserDefaults.standard.object(forKey: "collapseDelayMs") as? Double ?? 350 }
+        get { UserDefaults.standard.object(forKey: "collapseDelayMs") as? Double ?? 50 }
         set { UserDefaults.standard.set(newValue, forKey: "collapseDelayMs") }
     }
 

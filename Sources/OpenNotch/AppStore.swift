@@ -17,6 +17,8 @@ final class AppStore: ObservableObject {
     @Published var timerRunning = false
     @Published var timerMinutes: Int = 25
     @Published var settingsTick = 0
+    @Published var notchWidth: CGFloat = 186
+    @Published var notchHeight: CGFloat = 32
 
     let media = NowPlayingService()
     let files = FileShelf()
@@ -26,12 +28,25 @@ final class AppStore: ObservableObject {
     private var expandWork: DispatchWorkItem?
     private var clipTimer: Timer?
     private var focusTimer: Timer?
+    private var hoverTimer: Timer?
     private var lastChangeCount = NSPasteboard.general.changeCount
     private var globalMonitors: [Any] = []
     private var pinnedOpen = false
 
+    var showExpanded: Bool { isExpanded || isDropTargeted }
+
     var islandLive: Bool {
-        nowPlaying != nil || timerRunning || isDropTargeted || !shelf.isEmpty && isExpanded
+        nowPlaying != nil || timerRunning
+    }
+
+    var islandSize: CGSize {
+        if showExpanded {
+            return CGSize(width: 488, height: 168)
+        }
+        if islandLive {
+            return CGSize(width: max(notchWidth + 72, 248), height: notchHeight)
+        }
+        return CGSize(width: notchWidth, height: notchHeight)
     }
 
     func start() {
@@ -42,35 +57,91 @@ final class AppStore: ObservableObject {
         media.start()
         watchClipboard()
         watchDrags()
+        watchHover()
     }
 
     func stop() {
         media.stop()
         clipTimer?.invalidate()
         focusTimer?.invalidate()
+        hoverTimer?.invalidate()
         globalMonitors.forEach { NSEvent.removeMonitor($0) }
         globalMonitors.removeAll()
     }
 
+    func mouseIsOverIsland() -> Bool {
+        let point = NSEvent.mouseLocation
+        if isExpanded || isDropTargeted || pinnedOpen {
+            return NotchMetrics.expandedHoverZone().contains(point)
+        }
+        return NotchMetrics.collapsedHoverZone(live: islandLive).contains(point)
+    }
+
     func hoverChanged(_ hovering: Bool) {
         guard settings.expandOnHover else { return }
-        collapseWork?.cancel()
-        expandWork?.cancel()
         if hovering {
-            let work = DispatchWorkItem { [weak self] in
-                self?.isExpanded = true
-            }
-            expandWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + settings.hoverDelayMs / 1000, execute: work)
-        } else if !pinnedOpen && !isDropTargeted {
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, !self.pinnedOpen else { return }
-                self.isExpanded = false
-                self.showingSettings = false
-            }
-            collapseWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + settings.collapseDelayMs / 1000, execute: work)
+            openFromHover()
+        } else {
+            scheduleCollapse()
         }
+    }
+
+    private func watchHover() {
+        hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.syncHoverFromMouse() }
+        }
+        if let hoverTimer {
+            RunLoop.main.add(hoverTimer, forMode: .common)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] event in
+            self?.syncHoverFromMouse()
+            return event
+        }) {
+            globalMonitors.append(local)
+        }
+
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in
+            Task { @MainActor in self?.syncHoverFromMouse() }
+        }) {
+            globalMonitors.append(global)
+        }
+    }
+
+    private func syncHoverFromMouse() {
+        guard settings.expandOnHover else { return }
+        if mouseIsOverIsland() {
+            openFromHover()
+        } else {
+            scheduleCollapse()
+        }
+    }
+
+    private func openFromHover() {
+        collapseWork?.cancel()
+        collapseWork = nil
+        expandWork?.cancel()
+        if !isExpanded {
+            if nowPlaying != nil && !isDropTargeted {
+                tab = .music
+                showingSettings = false
+            }
+            isExpanded = true
+        }
+    }
+
+    private func scheduleCollapse() {
+        guard !pinnedOpen, !isDropTargeted, isExpanded else { return }
+        guard collapseWork == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.collapseWork = nil
+            guard !self.pinnedOpen, !self.isDropTargeted else { return }
+            if self.mouseIsOverIsland() { return }
+            self.isExpanded = false
+            self.showingSettings = false
+        }
+        collapseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
     }
 
     func togglePinned() {
@@ -82,9 +153,14 @@ final class AppStore: ObservableObject {
     }
 
     func clickedCollapsed() {
-        if settings.expandOnHover { return }
-        isExpanded.toggle()
-        pinnedOpen = isExpanded
+        tab = .music
+        showingSettings = false
+        if pinnedOpen {
+            pinnedOpen = false
+        } else {
+            pinnedOpen = true
+            isExpanded = true
+        }
     }
 
     func drop(_ urls: [URL]) {
@@ -180,7 +256,6 @@ final class AppStore: ObservableObject {
                 if NotchMetrics.mouseIsNearNotch(NSEvent.mouseLocation) {
                     self.isDropTargeted = true
                     self.isExpanded = true
-                    self.tab = .files
                 }
             }
         }
