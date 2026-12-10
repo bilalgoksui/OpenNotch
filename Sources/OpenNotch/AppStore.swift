@@ -36,13 +36,19 @@ final class AppStore: ObservableObject {
     var showExpanded: Bool { isExpanded || isDropTargeted }
 
     static let expandedWidth: CGFloat = 440
-    static let expandedBody: CGFloat = 148
+    static let expandedBody: CGFloat = 120
+    static let liveSide: CGFloat = 40
 
     /// Closed: drawn slightly inside the hardware notch so no LCD "black" pixel shows.
+    var islandLive: Bool { nowPlaying?.isPlaying == true || timerRunning }
+
+    var liveSize: CGSize { CGSize(width: notchWidth + Self.liveSide * 2, height: notchHeight) }
+
     var islandSize: CGSize {
         if showExpanded {
             return CGSize(width: Self.expandedWidth, height: notchHeight + Self.expandedBody)
         }
+        if islandLive { return liveSize }
         return CGSize(width: max(0, notchWidth - 6), height: max(0, notchHeight - 2))
     }
 
@@ -72,7 +78,8 @@ final class AppStore: ObservableObject {
             let size = CGSize(width: Self.expandedWidth, height: notchHeight + Self.expandedBody)
             return NotchMetrics.hoverZone(size: size, margin: 6).contains(point)
         }
-        return NotchMetrics.hoverZone(size: CGSize(width: notchWidth, height: notchHeight), margin: 4).contains(point)
+        let closed = islandLive ? liveSize : CGSize(width: notchWidth, height: notchHeight)
+        return NotchMetrics.hoverZone(size: closed, margin: 4).contains(point)
     }
 
     func hoverChanged(_ hovering: Bool) {

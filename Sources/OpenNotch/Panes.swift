@@ -47,9 +47,20 @@ struct MusicPane: View {
         HStack(spacing: 14) {
             AlbumArt(image: item.artwork, corner: 12)
                 .frame(width: 84, height: 84)
+                .overlay(alignment: .bottomTrailing) {
+                    if let icon = item.appIcon {
+                        Image(nsImage: icon)
+                            .resizable()
+                            .interpolation(.high)
+                            .frame(width: 22, height: 22)
+                            .shadow(color: .black.opacity(0.5), radius: 3)
+                            .offset(x: 5, y: 5)
+                            .help(item.playerName)
+                    }
+                }
 
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 1) {
+            VStack(spacing: 6) {
+                VStack(spacing: 1) {
                     Text(item.title)
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
@@ -68,7 +79,7 @@ struct MusicPane: View {
                     store.media.send(.seek(fraction * max(item.duration, 1)), current: item)
                 }
 
-                HStack(spacing: 14) {
+                HStack(spacing: 18) {
                     control("backward.fill") {
                         store.media.send(.previous, current: item)
                     }
@@ -76,14 +87,14 @@ struct MusicPane: View {
                     control("forward.fill") {
                         store.media.send(.next, current: item)
                     }
-                    Spacer(minLength: 8)
-                    VolumeRail(volume: item.volume) { level in
-                        store.media.send(.volume(level), current: item)
-                    }
-                    .frame(width: 104)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
+
+            VolumeRail(volume: item.volume) { level in
+                store.media.send(.volume(level), current: item)
+            }
+            .frame(width: 20, height: 84)
         }
     }
 
@@ -116,23 +127,19 @@ struct VolumeRail: View {
     private var level: Double { dragLevel ?? Double(volume) / 100 }
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: level <= 0.01 ? "speaker.slash.fill" : level < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Theme.muted)
-                .frame(width: 18)
+        VStack(spacing: 6) {
             GeometryReader { geo in
-                ZStack(alignment: .leading) {
+                ZStack(alignment: .bottom) {
                     Capsule().fill(Color.white.opacity(0.16))
-                    Capsule().fill(Color.white).frame(width: max(4, geo.size.width * level))
+                    Capsule().fill(Color.white).frame(height: max(4, geo.size.height * level))
                 }
-                .frame(height: 4)
-                .frame(maxHeight: .infinity)
+                .frame(width: 5)
+                .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            let next = min(1, max(0, value.location.x / max(geo.size.width, 1)))
+                            let next = min(1, max(0, 1 - value.location.y / max(geo.size.height, 1)))
                             dragLevel = next
                             let target = Int((next * 100).rounded())
                             if abs(target - lastSent) >= 4 {
@@ -148,7 +155,10 @@ struct VolumeRail: View {
                         }
                 )
             }
-            .frame(height: 20)
+            Image(systemName: level <= 0.01 ? "speaker.slash.fill" : level < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(Theme.muted)
+                .frame(height: 12)
         }
         .help(L10n.t("Volume", "Ses"))
     }

@@ -208,9 +208,11 @@ final class NotchWindowController: NSObject {
     }
 
     private func bind() {
-        Publishers.Merge(
+        Publishers.Merge4(
             store.$isExpanded.map { _ in () },
-            store.$isDropTargeted.map { _ in () }
+            store.$isDropTargeted.map { _ in () },
+            store.$timerRunning.map { _ in () },
+            store.$nowPlaying.map { $0?.isPlaying == true }.removeDuplicates().map { _ in () }
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.updateHitRect() }

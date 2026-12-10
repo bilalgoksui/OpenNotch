@@ -32,6 +32,11 @@ struct NotchIslandView: View {
                     .fill(Color.black)
                     .shadow(color: .black.opacity(store.showExpanded ? 0.4 : 0), radius: 14, y: 6)
 
+                if !store.showExpanded && store.islandLive {
+                    live
+                        .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1)))
+                }
+
                 if store.showExpanded {
                     expanded
                         .frame(width: AppStore.expandedWidth, height: store.notchHeight + AppStore.expandedBody, alignment: .top)
@@ -42,6 +47,7 @@ struct NotchIslandView: View {
             .clipShape(IslandShape())
             .contentShape(Rectangle())
             .animation(Motion.island, value: store.showExpanded)
+            .animation(Motion.island, value: store.islandLive)
 
             Spacer(minLength: 0)
         }
@@ -57,7 +63,6 @@ struct NotchIslandView: View {
     private var expanded: some View {
         VStack(spacing: 0) {
             topBand
-            header
             Group {
                 if store.showingSettings {
                     SettingsPane(store: store)
@@ -78,39 +83,33 @@ struct NotchIslandView: View {
         }
     }
 
-    /// The row beside the hardware notch: source app icon left, waveform right.
-    private var topBand: some View {
-        HStack {
-            if let item = store.nowPlaying {
-                if let icon = item.appIcon {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 20, height: 20)
-                        .help(item.playerName)
-                }
-                Spacer()
-                WaveformView(playing: item.isPlaying, color: tint)
-                    .frame(width: 20, height: 14)
+    /// Closed but playing: small spinning cover left of the notch, waveform right.
+    private var live: some View {
+        HStack(spacing: 0) {
+            if let item = store.nowPlaying, item.isPlaying {
+                SpinningArt(image: item.artwork, spinning: true)
+                    .frame(width: 20, height: 20)
+                Spacer(minLength: 0)
+                WaveformView(playing: true, color: tint)
+                    .frame(width: 18, height: 12)
             } else if store.timerRunning {
                 Image(systemName: "timer")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Theme.accent)
-                Spacer()
+                Spacer(minLength: 0)
                 Text(Formatters.clock(store.timerRemaining))
-                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .monospacedDigit()
-            } else {
-                Spacer()
             }
         }
-        .padding(.horizontal, 18)
-        .frame(height: store.notchHeight)
+        .padding(.horizontal, 12)
+        .frame(width: store.islandSize.width, height: store.notchHeight)
     }
 
-    private var header: some View {
-        HStack(spacing: 4) {
+    /// The row beside the hardware notch: tabs on the left, settings on the right.
+    private var topBand: some View {
+        HStack(spacing: 2) {
             ForEach(Tab.allCases) { tab in
                 IslandIcon(
                     symbol: tab.symbol,
@@ -121,9 +120,7 @@ struct NotchIslandView: View {
                     store.showingSettings = false
                 }
             }
-
             Spacer()
-
             IslandIcon(
                 symbol: "gearshape.fill",
                 selected: store.showingSettings,
@@ -133,7 +130,31 @@ struct NotchIslandView: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 28)
+        .frame(height: store.notchHeight)
+    }
+}
+
+struct SpinningArt: View {
+    var image: NSImage?
+    var spinning: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !spinning)) { timeline in
+            let angle = spinning ? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 8) / 8 * 360 : 0
+            ZStack {
+                if let image {
+                    Image(nsImage: image).resizable().interpolation(.high).scaledToFill()
+                } else {
+                    Circle().fill(Color.white.opacity(0.15))
+                    Image(systemName: "music.note").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                }
+                Circle().fill(Color.black).frame(width: 4, height: 4)
+            }
+            .clipShape(Circle())
+            .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
+            .rotationEffect(.degrees(angle))
+        }
+        .accessibilityHidden(true)
     }
 }
 
