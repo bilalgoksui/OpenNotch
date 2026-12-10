@@ -32,10 +32,7 @@ struct NotchIslandView: View {
                     .fill(Color.black)
                     .shadow(color: .black.opacity(store.showExpanded ? 0.4 : 0), radius: 14, y: 6)
 
-                if !store.showExpanded && store.peeking, let item = store.nowPlaying {
-                    peek(item)
-                        .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1)))
-                } else if !store.showExpanded && store.islandLive {
+                if !store.showExpanded && store.islandLive {
                     live
                         .transition(.opacity.animation(.easeOut(duration: 0.2).delay(0.1)))
                 }
@@ -51,7 +48,6 @@ struct NotchIslandView: View {
             .contentShape(Rectangle())
             .animation(Motion.island, value: store.showExpanded)
             .animation(Motion.island, value: store.islandLive)
-            .animation(Motion.island, value: store.peeking)
 
             Spacer(minLength: 0)
         }
@@ -87,38 +83,8 @@ struct NotchIslandView: View {
         }
     }
 
-    /// New song: cover + waveform beside the notch, title and artist under it.
-    private func peek(_ item: NowPlaying) -> some View {
-        VStack(spacing: 1) {
-            HStack {
-                SpinningArt(image: item.artwork, spinning: item.isPlaying)
-                    .frame(width: 20, height: 20)
-                Spacer(minLength: 0)
-                WaveformView(playing: item.isPlaying, color: tint)
-                    .frame(width: 18, height: 12)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: store.notchHeight)
-            Text(item.title)
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Text(item.artist)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 16)
-        .frame(width: store.islandSize.width, height: store.islandSize.height, alignment: .top)
-    }
-
     /// Closed but playing: small spinning cover left of the notch, waveform right.
     private var live: some View {
-        liveRow
-            .frame(width: store.islandSize.width, height: store.islandSize.height, alignment: .top)
-    }
-
-    private var liveRow: some View {
         HStack(spacing: 0) {
             if let item = store.nowPlaying, item.isPlaying {
                 SpinningArt(image: item.artwork, spinning: true)
@@ -138,7 +104,7 @@ struct NotchIslandView: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: store.notchHeight)
+        .frame(width: store.islandSize.width, height: store.notchHeight)
     }
 
     /// The row beside the hardware notch: tabs on the left, settings on the right.

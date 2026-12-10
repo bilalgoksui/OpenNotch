@@ -19,8 +19,6 @@ final class AppStore: ObservableObject {
     @Published var settingsTick = 0
     @Published var notchWidth: CGFloat = 186
     @Published var notchHeight: CGFloat = 32
-    /// Brief "new song" banner under the notch.
-    @Published var peeking = false
 
     let media = NowPlayingService()
     let files = FileShelf()
@@ -34,7 +32,6 @@ final class AppStore: ObservableObject {
     private var lastChangeCount = NSPasteboard.general.changeCount
     private var globalMonitors: [Any] = []
     private var pinnedOpen = false
-    private var peekWork: DispatchWorkItem?
 
     var showExpanded: Bool { isExpanded || isDropTargeted }
 
@@ -46,13 +43,11 @@ final class AppStore: ObservableObject {
     var islandLive: Bool { nowPlaying?.isPlaying == true || timerRunning }
 
     var liveSize: CGSize { CGSize(width: notchWidth + Self.liveSide * 2, height: notchHeight) }
-    var peekSize: CGSize { CGSize(width: max(liveSize.width, 300), height: notchHeight + 40) }
 
     var islandSize: CGSize {
         if showExpanded {
             return CGSize(width: Self.expandedWidth, height: notchHeight + Self.expandedBody)
         }
-        if peeking { return peekSize }
         if islandLive { return liveSize }
         return CGSize(width: max(0, notchWidth - 6), height: max(0, notchHeight - 2))
     }
@@ -60,13 +55,7 @@ final class AppStore: ObservableObject {
     func start() {
         shelf = files.load()
         media.onChange = { [weak self] item in
-            guard let self else { return }
-            let old = self.nowPlaying
-            self.nowPlaying = item
-            if let item, item.isPlaying, let old,
-               old.title != item.title || old.artist != item.artist {
-                self.peek()
-            }
+            self?.nowPlaying = item
         }
         media.start()
         watchClipboard()
@@ -89,7 +78,7 @@ final class AppStore: ObservableObject {
             let size = CGSize(width: Self.expandedWidth, height: notchHeight + Self.expandedBody)
             return NotchMetrics.hoverZone(size: size, margin: 6).contains(point)
         }
-        let closed = peeking || islandLive ? islandSize : CGSize(width: notchWidth, height: notchHeight)
+        let closed = islandLive ? liveSize : CGSize(width: notchWidth, height: notchHeight)
         return NotchMetrics.hoverZone(size: closed, margin: 4).contains(point)
     }
 
@@ -158,15 +147,6 @@ final class AppStore: ObservableObject {
         }
         collapseWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + settings.collapseDelayMs / 1000, execute: work)
-    }
-
-    private func peek() {
-        guard !showExpanded else { return }
-        peekWork?.cancel()
-        peeking = true
-        let work = DispatchWorkItem { [weak self] in self?.peeking = false }
-        peekWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.8, execute: work)
     }
 
     func togglePinned() {

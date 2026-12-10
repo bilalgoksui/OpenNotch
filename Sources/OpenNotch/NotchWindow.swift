@@ -215,7 +215,6 @@ final class NotchWindowController: NSObject {
             store.$timerRunning.map { _ in () },
             store.$nowPlaying.map { $0?.isPlaying == true }.removeDuplicates().map { _ in () }
         )
-        .merge(with: store.$peeking.map { _ in () })
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.updateHitRect() }
         .store(in: &cancellables)
