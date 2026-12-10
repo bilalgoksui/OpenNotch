@@ -16,6 +16,7 @@ struct NowPlaying: Equatable {
     var isPlaying: Bool
     var artworkURL: String?
     var artwork: NSImage?
+    var volume: Int = 50
 
     var progress: Double {
         guard duration > 0 else { return 0 }
@@ -51,6 +52,7 @@ struct NowPlaying: Equatable {
             && abs(lhs.elapsed - rhs.elapsed) < 0.4
             && abs(lhs.duration - rhs.duration) < 0.4
             && lhs.artworkURL == rhs.artworkURL
+            && lhs.volume == rhs.volume
             && (lhs.artwork == nil) == (rhs.artwork == nil)
     }
 }
@@ -60,6 +62,7 @@ enum MediaCommand {
     case next
     case previous
     case seek(TimeInterval)
+    case volume(Int)
 }
 
 @MainActor
@@ -100,10 +103,12 @@ final class NowPlayingService {
             script = "tell application \"\(target)\" to previous track"
         case .seek(let time):
             script = "tell application \"\(target)\" to set player position to \(max(0, time))"
+        case .volume(let level):
+            script = "tell application \"\(target)\" to set sound volume to \(min(100, max(0, level)))"
         }
-        _ = AppleScript.run(script)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
-            self?.poll()
+        Task.detached { [weak self] in
+            _ = AppleScript.run(script)
+            await MainActor.run { self?.poll() }
         }
     }
 
@@ -165,6 +170,7 @@ final class NowPlayingService {
         let duration: TimeInterval = player == .spotify ? durationRaw / 1000.0 : durationRaw
         let elapsed = Double(parts[4].replacingOccurrences(of: ",", with: ".")) ?? 0
         let art = parts.count > 6 ? parts[6] : ""
+        let volume = parts.count > 7 ? Int(parts[7]) ?? 50 : 50
 
         return NowPlaying(
             player: player,
@@ -175,7 +181,8 @@ final class NowPlayingService {
             duration: max(duration, 0),
             isPlaying: state.contains("play") && !state.contains("pause"),
             artworkURL: art.isEmpty ? nil : art,
-            artwork: nil
+            artwork: nil,
+            volume: volume
         )
     }
 
@@ -248,7 +255,7 @@ final class NowPlayingService {
       if player state is stopped then return "stopped"
       set t to current track
       set sep to "|||"
-      return (player state as text) & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (player position as text) & sep & ((duration of t) as text) & sep & (artwork url of t)
+      return (player state as text) & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (player position as text) & sep & ((duration of t) as text) & sep & (artwork url of t) & sep & (sound volume as text)
     end tell
     """
 
@@ -257,7 +264,7 @@ final class NowPlayingService {
       if player state is stopped then return "stopped"
       set t to current track
       set sep to "|||"
-      return (player state as text) & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (player position as text) & sep & ((duration of t) as text)
+      return (player state as text) & sep & (name of t) & sep & (artist of t) & sep & (album of t) & sep & (player position as text) & sep & ((duration of t) as text) & sep & "" & sep & (sound volume as text)
     end tell
     """
 

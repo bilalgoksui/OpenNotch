@@ -36,7 +36,7 @@ final class AppStore: ObservableObject {
     var showExpanded: Bool { isExpanded || isDropTargeted }
 
     static let expandedWidth: CGFloat = 440
-    static let expandedBody: CGFloat = 136
+    static let expandedBody: CGFloat = 148
 
     /// Closed: drawn slightly inside the hardware notch so no LCD "black" pixel shows.
     var islandSize: CGSize {

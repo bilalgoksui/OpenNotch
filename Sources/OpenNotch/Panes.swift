@@ -11,9 +11,9 @@ struct MusicPane: View {
                 empty
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.bottom, 10)
-        .padding(.top, 2)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+        .padding(.top, 4)
     }
 
     private var empty: some View {
@@ -45,23 +45,20 @@ struct MusicPane: View {
 
     private func playing(_ item: NowPlaying) -> some View {
         HStack(spacing: 14) {
-            AlbumArt(image: item.artwork, corner: 10)
-                .frame(width: 76, height: 76)
+            AlbumArt(image: item.artwork, corner: 12)
+                .frame(width: 84, height: 84)
 
-            VStack(spacing: 5) {
-                VStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(item.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text(item.album.isEmpty || item.album == item.artist
-                         ? item.artist
-                         : "\(item.artist) - \(item.album)")
-                        .font(.system(size: 11, weight: .medium))
+                    Text(item.artist)
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.muted)
                         .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity)
 
                 ProgressRail(
                     progress: item.progress,
@@ -71,29 +68,89 @@ struct MusicPane: View {
                     store.media.send(.seek(fraction * max(item.duration, 1)), current: item)
                 }
 
-                HStack(spacing: 22) {
-                    control("backward.end.fill") {
+                HStack(spacing: 14) {
+                    control("backward.fill") {
                         store.media.send(.previous, current: item)
                     }
-                    control(item.isPlaying ? "pause.fill" : "play.fill", large: true) {
-                        store.media.send(.toggle, current: item)
-                    }
-                    control("forward.end.fill") {
+                    playButton(item)
+                    control("forward.fill") {
                         store.media.send(.next, current: item)
                     }
+                    Spacer(minLength: 8)
+                    VolumeRail(volume: item.volume) { level in
+                        store.media.send(.volume(level), current: item)
+                    }
+                    .frame(width: 104)
                 }
             }
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
-    private func control(_ symbol: String, large: Bool = false, action: @escaping () -> Void) -> some View {
+    private func control(_ symbol: String, action: @escaping () -> Void) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: large ? 16 : 12, weight: .semibold))
+            .font(.system(size: 17, weight: .bold))
             .foregroundStyle(.white)
-            .frame(width: large ? 32 : 26, height: large ? 32 : 26)
+            .frame(width: 30, height: 32)
             .contentShape(Rectangle())
             .onTapGesture(perform: action)
+    }
+
+    private func playButton(_ item: NowPlaying) -> some View {
+        Image(systemName: item.isPlaying ? "pause.fill" : "play.fill")
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(.black)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(Color.white))
+            .contentShape(Circle())
+            .onTapGesture { store.media.send(.toggle, current: item) }
+    }
+}
+
+struct VolumeRail: View {
+    var volume: Int
+    var onChange: (Int) -> Void
+    @State private var dragLevel: Double?
+    @State private var lastSent = -100
+
+    private var level: Double { dragLevel ?? Double(volume) / 100 }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: level <= 0.01 ? "speaker.slash.fill" : level < 0.5 ? "speaker.wave.1.fill" : "speaker.wave.2.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 18)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.16))
+                    Capsule().fill(Color.white).frame(width: max(4, geo.size.width * level))
+                }
+                .frame(height: 4)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let next = min(1, max(0, value.location.x / max(geo.size.width, 1)))
+                            dragLevel = next
+                            let target = Int((next * 100).rounded())
+                            if abs(target - lastSent) >= 4 {
+                                lastSent = target
+                                onChange(target)
+                            }
+                        }
+                        .onEnded { _ in
+                            let target = Int((level * 100).rounded())
+                            if target != lastSent { onChange(target) }
+                            lastSent = -100
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { dragLevel = nil }
+                        }
+                )
+            }
+            .frame(height: 20)
+        }
+        .help(L10n.t("Volume", "Ses"))
     }
 }
 
