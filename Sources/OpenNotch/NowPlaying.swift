@@ -22,6 +22,19 @@ struct NowPlaying: Equatable {
         return min(1, max(0, elapsed / duration))
     }
 
+    var bundleID: String {
+        switch player {
+        case .spotify: "com.spotify.client"
+        case .music: "com.apple.Music"
+        }
+    }
+
+    /// The real app icon of the source player (Spotify / Music).
+    var appIcon: NSImage? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+
     var playerName: String {
         switch player {
         case .spotify: "Spotify"

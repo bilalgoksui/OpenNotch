@@ -14,41 +14,29 @@ enum NotchMetrics {
     static func geometry(on screen: NSScreen) -> (centerX: CGFloat, width: CGFloat, height: CGFloat) {
         if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             let width = max(1, right.minX - left.maxX)
-            let height = max(screen.safeAreaInsets.top, 32)
+            let height = screen.safeAreaInsets.top > 0 ? screen.safeAreaInsets.top : 32
             let centerX = (left.maxX + right.minX) / 2
             return (centerX, width, height)
         }
         return (screen.frame.midX, 186, 32)
     }
 
+    /// Island-shaped rect hanging from the top screen edge, grown by `margin`
+    /// on the sides/bottom and past the top edge so the very top pixel row counts.
+    static func hoverZone(size: CGSize, margin: CGFloat) -> NSRect {
+        let screen = hostScreen()
+        let geo = geometry(on: screen)
+        return NSRect(
+            x: geo.centerX - size.width / 2 - margin,
+            y: screen.frame.maxY - size.height - margin,
+            width: size.width + margin * 2,
+            height: size.height + margin + 4
+        )
+    }
+
     static func mouseIsNearNotch(_ location: NSPoint) -> Bool {
-        collapsedHoverZone(live: true).contains(location)
-    }
-
-    static func collapsedHoverZone(live: Bool) -> NSRect {
-        let screen = hostScreen()
-        let geo = geometry(on: screen)
-        let width = live ? max(geo.width + 72, 248) : geo.width
-        let height = geo.height + 18
-        return NSRect(
-            x: geo.centerX - width / 2,
-            y: screen.frame.maxY - height,
-            width: width,
-            height: height
-        )
-    }
-
-    static func expandedHoverZone() -> NSRect {
-        let screen = hostScreen()
-        let geo = geometry(on: screen)
-        let width: CGFloat = 508
-        let height: CGFloat = 188
-        return NSRect(
-            x: geo.centerX - width / 2,
-            y: screen.frame.maxY - height,
-            width: width,
-            height: height
-        )
+        let geo = geometry(on: hostScreen())
+        return hoverZone(size: CGSize(width: geo.width, height: geo.height), margin: 40).contains(location)
     }
 }
 
@@ -66,6 +54,10 @@ final class NotchPanel: NSPanel {
         }
         super.sendEvent(event)
     }
+}
+
+final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 final class ClickThroughView: NSView {
@@ -163,12 +155,12 @@ final class NotchWindowController: NSObject {
     )
     private let rootView = ClickThroughView(frame: .zero)
     private let dropView = DropHostView(frame: .zero)
-    private let hosting: NSHostingView<NotchIslandView>
+    private let hosting: FirstMouseHostingView<NotchIslandView>
     private var cancellables = Set<AnyCancellable>()
 
     init(store: AppStore) {
         self.store = store
-        hosting = NSHostingView(rootView: NotchIslandView(store: store))
+        hosting = FirstMouseHostingView(rootView: NotchIslandView(store: store))
         super.init()
         configurePanel()
         bind()
@@ -184,7 +176,8 @@ final class NotchWindowController: NSObject {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        panel.level = .popUpMenu
+        // Above the (transparent, macOS 26) menu bar so its titles never draw over the island.
+        panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
@@ -215,11 +208,9 @@ final class NotchWindowController: NSObject {
     }
 
     private func bind() {
-        Publishers.Merge4(
+        Publishers.Merge(
             store.$isExpanded.map { _ in () },
-            store.$isDropTargeted.map { _ in () },
-            store.$timerRunning.map { _ in () },
-            store.$nowPlaying.map { $0 != nil }.removeDuplicates().map { _ in () }
+            store.$isDropTargeted.map { _ in () }
         )
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.updateHitRect() }
@@ -263,10 +254,7 @@ final class NotchWindowController: NSObject {
             width: size.width,
             height: size.height
         )
-        var hit = island
-        hit.origin.y -= 20
-        hit.size.height += 20
-        rootView.interactiveRect = hit
-        dropView.trackingRect = hit
+        rootView.interactiveRect = island
+        dropView.trackingRect = island
     }
 }

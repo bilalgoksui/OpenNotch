@@ -13,14 +13,11 @@ struct MusicPane: View {
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
-        .padding(.top, 6)
+        .padding(.top, 2)
     }
 
     private var empty: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "music.note.list")
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(Theme.muted)
+        VStack(spacing: 8) {
             Text(L10n.t("Nothing is playing", "Şu an bir şey çalmıyor"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
@@ -48,10 +45,10 @@ struct MusicPane: View {
 
     private func playing(_ item: NowPlaying) -> some View {
         HStack(spacing: 14) {
-            AlbumArt(image: item.artwork, corner: 12)
-                .frame(width: 86, height: 86)
+            AlbumArt(image: item.artwork, corner: 10)
+                .frame(width: 76, height: 76)
 
-            VStack(spacing: 7) {
+            VStack(spacing: 5) {
                 VStack(spacing: 2) {
                     Text(item.title)
                         .font(.system(size: 14, weight: .semibold))
@@ -191,9 +188,9 @@ struct FilesPane: View {
                 }
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
-        .padding(.top, 8)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
+        .padding(.top, 2)
     }
 }
 
@@ -202,12 +199,12 @@ struct ShelfTile: View {
     var onRemove: () -> Void
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 4) {
             ZStack(alignment: .topTrailing) {
                 Image(nsImage: item.icon)
                     .resizable()
                     .interpolation(.high)
-                    .frame(width: 42, height: 42)
+                    .frame(width: 32, height: 32)
                     .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
 
                 Button(action: onRemove) {
@@ -223,9 +220,9 @@ struct ShelfTile: View {
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white)
                 .lineLimit(1)
-                .frame(width: 64)
+                .frame(width: 56)
         }
-        .padding(8)
+        .padding(6)
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.06)))
         .contextMenu {
             Button(L10n.t("Reveal in Finder", "Finder’da göster")) {
@@ -244,27 +241,29 @@ struct ToolsPane: View {
             timer
             clipboard
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 14)
-        .padding(.top, 8)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
+        .padding(.top, 2)
     }
 
     private var timer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(L10n.t("Focus timer", "Odak sayacı"))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-            Text(store.timerRunning ? Formatters.clock(store.timerRemaining) : "\(store.timerMinutes):00")
-                .font(.system(size: 28, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .monospacedDigit()
-            HStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L10n.t("Focus timer", "Odak sayacı"))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                Spacer()
+                Text(store.timerRunning ? Formatters.clock(store.timerRemaining) : "\(store.timerMinutes):00")
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+            }
+            HStack(spacing: 5) {
                 ForEach([5, 15, 25, 45], id: \.self) { minutes in
-                    Button("\(minutes)m") { store.timerMinutes = minutes }
+                    Button("\(minutes)") { store.timerMinutes = minutes }
                         .buttonStyle(.plain)
                         .font(.system(size: 10, weight: .semibold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 4)
+                        .frame(width: 26, height: 20)
                         .background(Capsule().fill(store.timerMinutes == minutes ? Color.white.opacity(0.16) : Color.white.opacity(0.06)))
                         .foregroundStyle(.white)
                         .disabled(store.timerRunning)
@@ -275,8 +274,8 @@ struct ToolsPane: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity)
+            .frame(height: 22)
             .background(Capsule().fill(Theme.accent))
             .foregroundStyle(.white)
         }
@@ -296,16 +295,17 @@ struct ToolsPane: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(store.clips.prefix(6)) { item in
+                        ForEach(store.clips.prefix(10)) { item in
                             Button {
                                 store.copyClip(item)
                             } label: {
                                 Text(item.preview)
                                     .font(.system(size: 11))
                                     .foregroundStyle(.white)
-                                    .lineLimit(2)
+                                    .lineLimit(1)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(7)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 4)
                                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.06)))
                             }
                             .buttonStyle(.plain)
@@ -322,14 +322,7 @@ struct SettingsPane: View {
     @ObservedObject var store: AppStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("OpenNotch")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.white)
-            Text(L10n.t("Free, open source, no paywall.", "Ücretsiz, açık kaynak, kilit yok."))
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.muted)
-
+        VStack(alignment: .leading, spacing: 8) {
             toggle(L10n.t("Expand on hover", "Üzerine gelince aç"), isOn: store.settings.expandOnHover) {
                 store.settings.expandOnHover = $0
                 store.refreshSettings()
@@ -343,21 +336,23 @@ struct SettingsPane: View {
                 Text(error)
                     .font(.system(size: 10))
                     .foregroundStyle(Theme.accent)
+                    .lineLimit(1)
             }
 
-            Link(L10n.t("GitHub repository", "GitHub deposu"), destination: URL(string: "https://github.com/bilalgoksui/OpenNotch")!)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-
-            Text(L10n.t("Quit OpenNotch", "OpenNotch’tan çık"))
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white.opacity(0.8))
-                .contentShape(Rectangle())
-                .onTapGesture { NSApp.terminate(nil) }
+            HStack {
+                Link(L10n.t("GitHub", "GitHub"), destination: URL(string: "https://github.com/bilalgoksui/OpenNotch")!)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Theme.accent)
+                Spacer()
+                Button(L10n.t("Quit OpenNotch", "OpenNotch’tan çık")) { NSApp.terminate(nil) }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.8))
+            }
         }
         .padding(.horizontal, 16)
-        .padding(.bottom, 14)
-        .padding(.top, 8)
+        .padding(.bottom, 10)
+        .padding(.top, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -369,7 +364,8 @@ struct SettingsPane: View {
             Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(isOn ? Theme.accent : Theme.muted)
         }
-        .font(.system(size: 13, weight: .medium))
+        .font(.system(size: 12, weight: .medium))
+        .frame(height: 22)
         .contentShape(Rectangle())
         .onTapGesture { set(!isOn) }
     }

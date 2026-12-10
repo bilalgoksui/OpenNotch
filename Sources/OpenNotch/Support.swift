@@ -11,7 +11,7 @@ enum Theme {
 }
 
 enum Motion {
-    static let island: Animation = .smooth(duration: 0.24)
+    static let island: Animation = .spring(response: 0.42, dampingFraction: 0.8)
 }
 
 enum ArtworkTint {
@@ -85,9 +85,9 @@ enum Tab: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .music: "house.fill"
+        case .music: "music.note"
         case .files: "folder.fill"
-        case .tools: "clock.fill"
+        case .tools: "timer"
         }
     }
 
@@ -112,7 +112,7 @@ struct AppSettings: Equatable {
     }
 
     var collapseDelayMs: Double {
-        get { UserDefaults.standard.object(forKey: "collapseDelayMs") as? Double ?? 50 }
+        get { UserDefaults.standard.object(forKey: "collapseDelayMs") as? Double ?? 400 }
         set { UserDefaults.standard.set(newValue, forKey: "collapseDelayMs") }
     }
 

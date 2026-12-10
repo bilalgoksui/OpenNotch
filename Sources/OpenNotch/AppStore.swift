@@ -35,18 +35,15 @@ final class AppStore: ObservableObject {
 
     var showExpanded: Bool { isExpanded || isDropTargeted }
 
-    var islandLive: Bool {
-        nowPlaying != nil || timerRunning
-    }
+    static let expandedWidth: CGFloat = 440
+    static let expandedBody: CGFloat = 136
 
+    /// Closed: drawn slightly inside the hardware notch so no LCD "black" pixel shows.
     var islandSize: CGSize {
         if showExpanded {
-            return CGSize(width: 488, height: 168)
+            return CGSize(width: Self.expandedWidth, height: notchHeight + Self.expandedBody)
         }
-        if islandLive {
-            return CGSize(width: max(notchWidth + 72, 248), height: notchHeight)
-        }
-        return CGSize(width: notchWidth, height: notchHeight)
+        return CGSize(width: max(0, notchWidth - 6), height: max(0, notchHeight - 2))
     }
 
     func start() {
@@ -71,10 +68,11 @@ final class AppStore: ObservableObject {
 
     func mouseIsOverIsland() -> Bool {
         let point = NSEvent.mouseLocation
-        if isExpanded || isDropTargeted || pinnedOpen {
-            return NotchMetrics.expandedHoverZone().contains(point)
+        if showExpanded || pinnedOpen {
+            let size = CGSize(width: Self.expandedWidth, height: notchHeight + Self.expandedBody)
+            return NotchMetrics.hoverZone(size: size, margin: 6).contains(point)
         }
-        return NotchMetrics.collapsedHoverZone(live: islandLive).contains(point)
+        return NotchMetrics.hoverZone(size: CGSize(width: notchWidth, height: notchHeight), margin: 4).contains(point)
     }
 
     func hoverChanged(_ hovering: Bool) {
@@ -87,7 +85,7 @@ final class AppStore: ObservableObject {
     }
 
     private func watchHover() {
-        hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
+        hoverTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 20.0, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.syncHoverFromMouse() }
         }
         if let hoverTimer {
@@ -141,7 +139,7 @@ final class AppStore: ObservableObject {
             self.showingSettings = false
         }
         collapseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + settings.collapseDelayMs / 1000, execute: work)
     }
 
     func togglePinned() {

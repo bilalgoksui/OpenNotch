@@ -29,22 +29,19 @@ struct NotchIslandView: View {
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
                 IslandShape()
-                    .fill(Theme.island)
+                    .fill(Color.black)
                     .shadow(color: .black.opacity(store.showExpanded ? 0.4 : 0), radius: 14, y: 6)
 
-                collapsed
-                    .opacity(store.showExpanded ? 0 : 1)
-                    .allowsHitTesting(!store.showExpanded)
-
-                expanded
-                    .opacity(store.showExpanded ? 1 : 0)
-                    .allowsHitTesting(store.showExpanded)
+                if store.showExpanded {
+                    expanded
+                        .frame(width: AppStore.expandedWidth, height: store.notchHeight + AppStore.expandedBody, alignment: .top)
+                        .transition(.opacity.animation(.easeOut(duration: 0.18).delay(0.06)))
+                }
             }
             .frame(width: store.islandSize.width, height: store.islandSize.height, alignment: .top)
             .clipShape(IslandShape())
             .contentShape(Rectangle())
             .animation(Motion.island, value: store.showExpanded)
-            .animation(Motion.island, value: store.islandLive)
 
             Spacer(minLength: 0)
         }
@@ -57,37 +54,10 @@ struct NotchIslandView: View {
         }
     }
 
-    private var collapsed: some View {
-        HStack(spacing: 8) {
-            if let item = store.nowPlaying {
-                AlbumArt(image: item.artwork, corner: 6)
-                    .frame(width: 22, height: 22)
-            } else if store.timerRunning {
-                Image(systemName: "timer")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(Theme.accent)
-            }
-
-            Spacer(minLength: 8)
-
-            if let item = store.nowPlaying {
-                WaveformView(playing: item.isPlaying, color: tint)
-                    .frame(width: 22, height: 16)
-            } else if store.timerRunning {
-                Text(Formatters.clock(store.timerRemaining))
-                    .font(.system(size: 10, weight: .semibold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .monospacedDigit()
-            }
-        }
-        .padding(.horizontal, 11)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
     private var expanded: some View {
         VStack(spacing: 0) {
+            topBand
             header
-            Divider().overlay(Color.white.opacity(0.08))
             Group {
                 if store.showingSettings {
                     SettingsPane(store: store)
@@ -106,16 +76,41 @@ struct NotchIslandView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, 2)
+    }
+
+    /// The row beside the hardware notch: source app icon left, waveform right.
+    private var topBand: some View {
+        HStack {
+            if let item = store.nowPlaying {
+                if let icon = item.appIcon {
+                    Image(nsImage: icon)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: 20, height: 20)
+                        .help(item.playerName)
+                }
+                Spacer()
+                WaveformView(playing: item.isPlaying, color: tint)
+                    .frame(width: 20, height: 14)
+            } else if store.timerRunning {
+                Image(systemName: "timer")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(Theme.accent)
+                Spacer()
+                Text(Formatters.clock(store.timerRemaining))
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .monospacedDigit()
+            } else {
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 18)
+        .frame(height: store.notchHeight)
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "button.roundedtop.horizontal.fill")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 28, height: 30)
-
+        HStack(spacing: 4) {
             ForEach(Tab.allCases) { tab in
                 IslandIcon(
                     symbol: tab.symbol,
@@ -137,9 +132,8 @@ struct NotchIslandView: View {
                 store.showingSettings.toggle()
             }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 30)
-        .contentShape(Rectangle())
+        .padding(.horizontal, 12)
+        .frame(height: 28)
     }
 }
 
@@ -151,11 +145,11 @@ struct IslandIcon: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(selected ? Color.white : Theme.muted)
-            .frame(width: 28, height: 28)
+            .frame(width: 26, height: 24)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(selected ? Color.white.opacity(0.1) : Color.white.opacity(0.001))
             )
             .contentShape(Rectangle())
