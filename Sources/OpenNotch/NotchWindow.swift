@@ -176,13 +176,14 @@ final class NotchWindowController: NSObject {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
-        // Above the (transparent, macOS 26) menu bar so its titles never draw over the island.
-        panel.level = .screenSaver
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
         panel.isMovable = false
         panel.isFloatingPanel = true
+        // After isFloatingPanel (which resets the level to .floating): sit just above
+        // the menu bar (24) so menu titles never draw over the island.
+        panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         panel.animationBehavior = .none
         panel.acceptsMouseMovedEvents = true
         panel.titleVisibility = .hidden
