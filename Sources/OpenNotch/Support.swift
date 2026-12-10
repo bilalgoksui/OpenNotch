@@ -112,7 +112,7 @@ struct AppSettings: Equatable {
     }
 
     var collapseDelayMs: Double {
-        get { UserDefaults.standard.object(forKey: "collapseDelayMs") as? Double ?? 400 }
+        get { UserDefaults.standard.object(forKey: "collapseDelayMs") as? Double ?? 100 }
         set { UserDefaults.standard.set(newValue, forKey: "collapseDelayMs") }
     }
 
