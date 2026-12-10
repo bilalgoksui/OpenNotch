@@ -45,8 +45,7 @@ final class AppStore: ObservableObject {
     /// Closed: drawn slightly inside the hardware notch so no LCD "black" pixel shows.
     var islandLive: Bool { nowPlaying?.isPlaying == true || timerRunning }
 
-    /// Sides beside the notch plus a thin progress line under it.
-    var liveSize: CGSize { CGSize(width: notchWidth + Self.liveSide * 2, height: notchHeight + 5) }
+    var liveSize: CGSize { CGSize(width: notchWidth + Self.liveSide * 2, height: notchHeight) }
     var peekSize: CGSize { CGSize(width: max(liveSize.width, 300), height: notchHeight + 40) }
 
     var islandSize: CGSize {

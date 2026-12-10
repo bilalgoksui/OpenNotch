@@ -112,25 +112,10 @@ struct NotchIslandView: View {
         .frame(width: store.islandSize.width, height: store.islandSize.height, alignment: .top)
     }
 
-    /// Closed but playing: small spinning cover left of the notch, waveform right,
-    /// thin progress line under the notch.
+    /// Closed but playing: small spinning cover left of the notch, waveform right.
     private var live: some View {
-        VStack(spacing: 0) {
-            liveRow
-            if let item = store.nowPlaying, item.isPlaying {
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(Color.white.opacity(0.12))
-                        Capsule().fill(tint).frame(width: geo.size.width * item.progress)
-                            .animation(.linear(duration: 0.7), value: item.progress)
-                    }
-                }
-                .frame(height: 2)
-                .padding(.horizontal, 22)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(width: store.islandSize.width, height: store.islandSize.height, alignment: .top)
+        liveRow
+            .frame(width: store.islandSize.width, height: store.islandSize.height, alignment: .top)
     }
 
     private var liveRow: some View {
